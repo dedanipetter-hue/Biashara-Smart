@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="sw">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HesabuPro TZ - Role Based</title>
+<style>
+body{font-family: Arial;background:#eef2f7;padding:20px;}
+.container{max-width:800px;margin:auto;background:white;padding:20px;border-radius:10px;box-shadow:0 0 15px rgba(0,0,0,0.1);}
+input, select, button{width:100%;padding:8px;margin:5px 0;}
+button{background:#007bff;color:white;border:none;border-radius:5px;cursor:pointer;}
+button:hover{background:#0056b3;}
+h2,h3{text-align:center;}
+.product, .record{background:#f9f9f9;padding:8px;margin:5px 0;border-radius:5px;}
+canvas{background:white;border-radius:10px;padding:10px;margin-top:20px;}
+</style>
+</head>
+<body>
+
+<div class="container">
+<h2>HesabuPro TZ - Role Based</h2>
+
+<!-- LOGIN / REGISTER -->
+<h3>Login / Register</h3>
+<input type="text" id="username" placeholder="Jina la mtumiaji">
+<input type="password" id="password" placeholder="Password">
+<select id="roleSelect">
+<option value="boss">Boss</option>
+<option value="employee">Employee</option>
+</select>
+<button onclick="registerUser()">Register</button>
+<button onclick="loginUser()">Login</button>
+<div id="userInfo"></div>
+
+<hr>
+
+<!-- DASHBOARDS -->
+<div id="bossDashboard" style="display:none;">
+<h3>Boss Dashboard</h3>
+<p><b>Products & Stock</b></p>
+<input type="text" id="productName" placeholder="Jina la Bidhaa">
+<input type="number" id="costPrice" placeholder="Bei ya Kununua">
+<input type="number" id="sellPrice" placeholder="Bei ya Kuuza">
+<button onclick="addProduct()">Ongeza Bidhaa</button>
+
+<h3>Sales History</h3>
+<div id="bossSales"></div>
+
+<h3>Reports</h3>
+<button onclick="weeklyReport()">Ripoti ya Wiki</button>
+<button onclick="monthlyReport()">Ripoti ya Mwezi</button>
+<div id="reportBoss"></div>
+</div>
+
+<div id="employeeDashboard" style="display:none;">
+<h3>Employee Dashboard</h3>
+<p>Record daily sales & view today's sales</p>
+<select id="productSelect"></select>
+<input type="number" id="quantity" placeholder="Idadi Iliyouwzwa">
+<button onclick="recordSaleEmployee()">Hifadhi Mauzo</button>
+<div id="todaySales"></div>
+</div>
+</div>
+
+<script>
+// Users array
+let users = JSON.parse(localStorage.getItem("users")) || [];
+let products = JSON.parse(localStorage.getItem("products")) || [];
+let sales = JSON.parse(localStorage.getItem("sales")) || [];
+let currentUser = null;
+
+// Save functions
+function saveUsers(){ localStorage.setItem("users", JSON.stringify(users)); }
+function saveProducts(){ localStorage.setItem("products", JSON.stringify(products)); }
+function saveSales(){ localStorage.setItem("sales", JSON.stringify(sales)); }
+
+// REGISTER
+function registerUser(){
+    let username = document.getElementById("username").value;
+    let password = document.getElementById("password").value;
+    let role = document.getElementById("roleSelect").value;
+    if(!username || !password){ alert("Jaza yote"); return; }
+    if(users.find(u=>u.username===username)){ alert("User exists"); return; }
+    users.push({username,password,role});
+    saveUsers();
+    alert("User registered as "+role);
+}
+
+// LOGIN
+function loginUser(){
+    let username = document.getElementById("username").value;
+    let password = document.getElementById("password").value;
+    let user = users.find(u=>u.username===username && u.password===password);
+    if(!user){ alert("Login failed"); return; }
+    currentUser = user;
+    document.getElementById("userInfo").innerText = `Logged in as ${user.username} (${user.role})`;
+    if(user.role==="boss"){ showBossDashboard(); } else { showEmployeeDashboard(); }
+}
+
+// SHOW DASHBOARDS
+function showBossDashboard(){
+    document.getElementById("bossDashboard").style.display="block";
+    document.getElementById("employeeDashboard").style.display="none";
+    displayBossSales();
+}
+
+function showEmployeeDashboard(){
+    document.getElementById("bossDashboard").style.display="none";
+    document.getElementById("employeeDashboard").style.display="block";
+    updateProductSelect();
+    displayTodaySales();
+}
+
+// PRODUCTS
+function addProduct(){
+    let name = document.getElementById("productName").value;
+    let cost = parseFloat(document.getElementById("costPrice").value);
+    let sell = parseFloat(document.getElementById("sellPrice").value);
+    if(!name || !cost || !sell){ alert("Jaza yote"); return; }
+    products.push({name,cost,sell});
+    saveProducts();
+    alert("Bidhaa imeongezwa!");
+    updateProductSelect();
+}
+
+// EMPLOYEE PRODUCT SELECT
+function updateProductSelect(){
+    let select = document.getElementById("productSelect");
+    select.innerHTML = "";
+    products.forEach((p,i)=>{ select.innerHTML += `<option value="${i}">${p.name}</option>`; });
+}
+
+// RECORD SALES - Employee
+function recordSaleEmployee(){
+    if(!currentUser) return;
+    let index = document.getElementById("productSelect").value;
+    let qty = parseFloat(document.getElementById("quantity").value);
+    if(!qty){ alert("Ingiza idadi"); return; }
+    let product = products[index];
+    let today = new Date().toLocaleDateString();
+    sales.push({username:currentUser.username,date:today,productName:product.name,qty,profit:(product.sell-product.cost)*qty});
+    saveSales();
+    alert("Mauzo yamehifadhiwa");
+    displayTodaySales();
+}
+
+// DISPLAY TODAY SALES - Employee
+function displayTodaySales(){
+    if(!currentUser) return;
+    let today = new Date().toLocaleDateString();
+    let div = document.getElementById("todaySales");
+    div.innerHTML = "<h4>Leo Mauzo</h4>";
+    let todaySales = sales.filter(s=>s.username===currentUser.username && s.date===today);
+    todaySales.forEach(s=>{
+        div.innerHTML += `<div>${s.productName} | Qty: ${s.qty} | Faida: ${s.profit}</div>`;
+    });
+}
+
+// DISPLAY BOSS SALES
+function displayBossSales(){
+    let div = document.getElementById("bossSales");
+    div.innerHTML = "";
+    sales.forEach(s=>{
+        div.innerHTML += `<div>${s.date} | ${s.username} | ${s.productName} | Qty: ${s.qty} | Faida: ${s.profit}</div>`;
+    });
+}
+
+// WEEKLY / MONTHLY REPORTS - Boss
+function weeklyReport(){
+    let div = document.getElementById("reportBoss");
+    div.innerHTML="<b>Faida ya Wiki</b><br>";
+    let today = new Date();
+    let weekAgo = new Date(); weekAgo.setDate(today.getDate()-7);
+    let report = {};
+    sales.forEach(s=>{
+        let d = new Date(s.date);
+        if(d >= weekAgo){ 
+            if(!report[s.productName]) report[s.productName]=0;
+            report[s.productName]+=s.profit;
+        }
+    });
+    for(let p in report) div.innerHTML += `${p}: ${report[p]}<br>`;
+}
+
+function monthlyReport(){
+    let div = document.getElementById("reportBoss");
+    div.innerHTML="<b>Faida ya Mwezi</b><br>";
+    let today = new Date();
+    let month = today.getMonth();
+    let report = {};
+    sales.forEach(s=>{
+        let d = new Date(s.date);
+        if(d.getMonth()===month){
+            if(!report[s.productName]) report[s.productName]=0;
+            report[s.productName]+=s.profit;
+        }
+    });
+    for(let p in report) div.innerHTML += `${p}: ${report[p]}<br>`;
+}
+</script>
+
+</body>
+</html>
